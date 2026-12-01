@@ -123,7 +123,7 @@ function documentHtml(entry, theme, { content = '', status = 'loading', previewE
   return `<!doctype html><html lang="en" data-preview-theme="${theme}" data-preview-status="${status}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Svelte Preview</title><script type="module" src="${reloadEntry}"></script></head><body><div id="app"${moduleAttribute}>${content}</div><script type="module" src="${entry}"></script></body></html>`;
 }
 
-export async function startPreviewServer({ root = process.cwd(), port = 0, mode } = {}) {
+export async function startPreviewServer({ root = process.cwd(), port = 0, mode, initialComponent } = {}) {
   // Reuse the project's Svelte configuration and aliases without booting SvelteKit routing.
   root = realpathSync(root);
   if (mode !== undefined) validateMode(mode);
@@ -342,12 +342,16 @@ configurePage();`;
     }
   };
 
-  // Keep the preview optimizer cache separate from the application's Vite server.
+  // The initial selection is a hint. A missing or moved component must not block startup.
+  const initialTarget = initialComponent ? await resolveComponent(root, initialComponent).catch(() => null) : null;
+
+  // Scan the selected definition on a cold start and keep Vite's existing package-wide cache.
   const server = await createServer({
     root,
     cacheDir: 'node_modules/.vite-svelte-preview',
     configFile: false,
     mode: effectiveMode,
+    environments: initialTarget?.preview ? { client: { input: normalizePath(initialTarget.preview) } } : undefined,
     define: initialConfig.define,
     appType: 'custom',
     clearScreen: false,

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -53,6 +53,31 @@ test('component resolution handles spaced filenames and rejects traversal and sy
     await assert.rejects(resolveComponent(root, 'secret.txt'), /\.svelte/);
   } finally {
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('a startup selection seeds Vite with just its preview definition when available', async t => {
+  // Use a literal filename that would be interpreted as a pattern in optimizeDeps.entries.
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'svelte-preview-startup-')));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const selected = 'Selected [card].svelte';
+  const definition = 'Selected [card].preview.ts';
+  await mkdir(path.join(root, 'node_modules'));
+  await symlink(fileURLToPath(new URL('../node_modules/svelte', import.meta.url)), path.join(root, 'node_modules/svelte'));
+  await writeFile(path.join(root, 'package.json'), '{"type":"module"}');
+  await writeFile(path.join(root, selected), '<p>Selected</p>');
+  await writeFile(path.join(root, definition), 'export default {};');
+  await writeFile(path.join(root, 'Unconfigured.svelte'), '<p>Unconfigured</p>');
+
+  // Leave Vite's normal discovery available for a missing selection or an unconfigured component.
+  const expectedInput = `${root.replaceAll(path.sep, '/')}/${definition}`;
+  for (const [initialComponent, expected] of [[selected, expectedInput], ['Unconfigured.svelte', undefined], ['Moved.svelte', undefined]]) {
+    const server = await startPreviewServer({ root, initialComponent });
+    try {
+      assert.equal(server.environments.client.config.input, expected);
+    } finally {
+      await server.close();
+    }
   }
 });
 
