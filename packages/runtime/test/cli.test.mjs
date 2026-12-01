@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { createInterface } from 'node:readline';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -10,6 +12,44 @@ import { promisify } from 'node:util';
 const exec = promisify(execFile);
 const cli = fileURLToPath(new URL('../bin/svelte-preview.mjs', import.meta.url));
 const skillPath = path.join('.agents', 'skills', 'svelte-preview', 'SKILL.md');
+
+test('the preview CLI starts and loads the configured Vite env mode', { timeout: 10_000 }, async t => {
+  // Give Vite two conflicting values so preloading the default .env would break this launch.
+  const root = await mkdtemp(fileURLToPath(new URL('../node_modules/.svelte-preview-cli-', import.meta.url)));
+  let child;
+  let stopped;
+  t.after(async () => {
+    child?.kill();
+    await stopped;
+    await rm(root, { recursive: true, force: true });
+  });
+  await writeFile(path.join(root, 'package.json'), '{"type":"module"}');
+  await writeFile(path.join(root, '.env'), 'VITE_PREVIEW_CLI_MODE=default');
+  await writeFile(path.join(root, '.env.preview'), 'VITE_PREVIEW_CLI_MODE=preview');
+  await writeFile(path.join(root, 'mode.js'), 'export const mode = import.meta.env.VITE_PREVIEW_CLI_MODE;');
+
+  // Run the same interpreter and Bun flag that the IDE uses, then read the readiness message.
+  const args = process.versions.bun ? ['--no-env-file', cli] : [cli];
+  child = spawn(process.execPath, args, { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] });
+  stopped = once(child, 'close');
+  let url;
+  for await (const line of createInterface({ input: child.stdout, signal: t.signal })) {
+    if (!line.startsWith('SVELTE_PREVIEW_READY ')) continue;
+    ({ url } = JSON.parse(line.slice('SVELTE_PREVIEW_READY '.length)));
+    break;
+  }
+
+  // Check that the server applies Vite's mode-specific value and can shut down cleanly.
+  assert.ok(url, 'Expected a preview server readiness message');
+  const response = await fetch(new URL('mode.js', url), { signal: t.signal });
+  assert.equal(response.status, 200);
+  const moduleSource = Buffer.from(await response.text()).toString('base64');
+  const { mode } = await import(`data:text/javascript;base64,${moduleSource}`);
+  assert.equal(mode, 'preview');
+  child.kill(process.platform === 'win32' ? 'SIGTERM' : 'SIGINT');
+  const [exitCode] = await stopped;
+  if (process.platform !== 'win32') assert.equal(exitCode, 0);
+});
 
 test('the CLI installs the bundled skill into the selected project and preserves local edits', async t => {
   // Use empty projects so installing a skill cannot depend on launching the preview runtime.

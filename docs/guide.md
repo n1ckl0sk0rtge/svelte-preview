@@ -23,7 +23,7 @@ export default definePreviews(StatusBadge, {
 
 The panel follows the selected Svelte component and temporarily hides on other file types. The last preview stays available to MCP while you switch tabs or open another tool window. To stop the server, close the preview panel or toggle it off using **Tools → Toggle Svelte Preview**, **⌘⌥⇧P** on macOS, or **Ctrl+Alt+Shift+P** on Windows/Linux.
 
-Use the gear menu to **Refresh**, **Create preview**, **Open in browser**, or **Restart**. Choose a Node.js interpreter under **Settings → Tools → Svelte Preview** and restart the preview after changing it. If five automatic reloads arrive within five seconds, choose **Resume preview** to load the latest changes.
+Use the gear menu to **Refresh**, **Create preview**, **Open in browser**, or **Restart**. Under **Settings → Tools → Svelte Preview**, choose **Node.js** or **Bun**. For Bun, use `bun` from `PATH` or browse to its executable. After changing the runtime, choose **Restart**. If five automatic reloads arrive within five seconds, choose **Resume preview** to load the latest changes.
 
 By default, each state fills the canvas with 24 px of padding per side and follows its content height. For a fixed viewport, set `viewport: { width: 390, height: 600 }` on a state or in project config. A state can override a fixed project default with `viewport: 'auto'`. Automatic previews reflow as the canvas width or zoom changes. Fixed previews retain their layout dimensions while zoom scales the display. Click the zoom percentage to reset it to 100%.
 
