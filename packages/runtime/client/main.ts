@@ -3,7 +3,7 @@ import type { Component } from 'svelte';
 import type { PreviewDefinition, PreviewSetup, PreviewTheme, PreviewViewport } from '../index.js';
 import './shell.css';
 import { initializeTheme, previewLink } from './theme.js';
-import { attachCanvasZoom } from './zoom.js';
+import { attachCanvasZoom, unmeasuredPreviewHeight } from './zoom.js';
 import { observePreviewHeight } from './sizing.js';
 import PreviewRoot from './PreviewRoot.svelte';
 
@@ -181,21 +181,29 @@ export function showGallery() {
     target.replaceChildren();
     const grid = element('main', 'sp-grid');
     target.append(grid);
+    const canvasWidth = Math.max(1, Math.floor(grid.clientWidth));
     for (const { name, viewport } of states) {
       // Automatic previews fill a canvas row; explicit viewports keep their device dimensions.
       const view = element('figure', 'sp-preview');
-      if (viewport === 'auto') view.dataset.autoSize = 'true';
+      const canvas = element('div', 'sp-viewport');
       const frame = element('iframe', 'sp-frame');
       frame.title = `${name} preview`;
-      frame.width = String(viewport === 'auto' ? Math.max(1, Math.floor(grid.clientWidth)) : viewport.width);
+      frame.width = String(viewport === 'auto' ? canvasWidth : viewport.width);
       frame.height = String(viewport === 'auto' ? 1 : viewport.height);
 
-      // Keep the configured viewport available even as the canvas resizes the iframe.
+      // Reserve space outside the iframe so automatic heights still start from the content's own size.
+      if (viewport === 'auto') {
+        view.dataset.autoSize = 'true';
+        view.dataset.awaitingSize = 'true';
+        canvas.style.height = `${unmeasuredPreviewHeight}px`;
+      }
+
+      // Defer offscreen documents while exposing their URLs and configured viewports to inspection tools.
       frame.dataset.previewState = name;
       frame.dataset.previewViewport = JSON.stringify(viewport);
       frame.setAttribute('data-preview-gallery-frame', '');
+      frame.loading = 'lazy';
       frame.src = previewLink('/__preview/frame', { file, state: name });
-      const canvas = element('div', 'sp-viewport');
       canvas.append(frame);
       view.append(canvas, element('figcaption', 'sp-caption', name));
       grid.append(view);

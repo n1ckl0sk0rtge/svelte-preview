@@ -23,7 +23,7 @@ class PreviewToolset : McpToolset {
     @McpToolHints(readOnlyHint = McpToolHintValue.TRUE)
     @McpDescription(
         "Discover and inspect the active Svelte Preview in IntelliJ. Omit state to list names, URLs, viewports, and render " +
-            "statuses. Pass an exact state name to read its rendered text or error from the existing browser frame. " +
+            "statuses. Pass an exact state name to load it if needed and read its rendered text or error. " +
             "Set include_guide for instructions on defining previews, mocks, configuration, and browser access. " +
             "The guide is available even when the preview panel is closed."
     )
@@ -45,7 +45,7 @@ class PreviewToolset : McpToolset {
         val guidance = when {
             preview.get("unknownState")?.asBoolean == true -> "Choose an exact name from states and call again."
             status == "ready" && state == null -> "Pass an exact state name to read its rendered text."
-            status == "ready" -> "A mounted state can still be waiting for application data. Check its rendered text and call again if needed."
+            status == "ready" -> "If the state is loading, call again after it mounts. A mounted state can still be waiting for application data."
             status == "inactive" -> "Open a .svelte component and show View → Tool Windows → Svelte Preview."
             status == "starting" || status == "loading" -> "Call again after the preview has loaded."
             status == "missing" -> "Use Create preview in the panel or add a neighboring .preview.ts or .preview.js definition."
