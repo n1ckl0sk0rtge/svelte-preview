@@ -113,8 +113,10 @@ test('rapid automatic reloads pause the preview until the user resumes', async t
   const edit = (version) => writeFile(component, `<p>Version ${version}</p>`);
   await edit(0);
   await writeFile(path.join(root, 'Card.preview.js'), 'export default {};');
+  await writeFile(path.join(root, 'unrelated.js'), 'export const untouched = true;');
   server = await startPreviewServer({ root });
   await server.transformRequest('/Card.svelte');
+  const unrelated = await server.transformRequest('/unrelated.js');
   const base = new URL(server.resolvedUrls.local[0]);
   const gallery = new URL('?file=Card.svelte', base);
   const frame = new URL('/__preview/frame?file=Card.svelte', base);
@@ -131,12 +133,13 @@ test('rapid automatic reloads pause the preview until the user resumes', async t
     // Give the watcher time to distinguish successive saves of the same file on Linux.
     await setTimeout(100);
 
-    // Listen before writing the file and ignore messages unrelated to a full reload.
+    // Listen before writing the file and ignore reloads initiated by Vite's dependency optimizer.
     const signal = AbortSignal.timeout(5_000);
     const reload = new Promise((resolve, reject) => {
       signal.addEventListener('abort', () => reject(new Error(`No reload for version ${version}`, { cause: signal.reason })), { once: true });
       const receive = (event) => {
-        if (JSON.parse(event.data).type !== 'full-reload') return;
+        const message = JSON.parse(event.data);
+        if (message.type !== 'custom' || message.event !== 'svelte-preview:reload') return;
         socket.removeEventListener('message', receive);
         resolve();
       };
@@ -145,8 +148,13 @@ test('rapid automatic reloads pause the preview until the user resumes', async t
     await Promise.all([edit(version), reload]);
   }
 
+  // A normal edit updates the changed component while retaining unrelated transforms.
+  await editAndWait(1);
+  assert.match((await server.transformRequest('/Card.svelte')).code, /Version 1/);
+  assert.strictEqual(await server.transformRequest('/unrelated.js'), unrelated);
+
   // The fifth reload shows a lightweight page for both the gallery and the frames.
-  for (let version = 1; version <= 5; version++) {
+  for (let version = 2; version <= 5; version++) {
     await editAndWait(version);
     const html = await document(gallery);
     if (version < 5) assert.match(html, /@svelte-preview\/gallery/);

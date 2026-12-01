@@ -147,6 +147,7 @@ export function showGallery() {
   const probe = element('iframe', 'sp-probe');
   probe.title = 'Preview state discovery';
   probe.hidden = true;
+  probe.setAttribute('data-preview-gallery-frame', '');
   const file = parameters.get('file')!;
   probe.src = previewLink('/__preview/frame', { file, metadata: '1' });
   const loading = element('p', 'sp-empty', 'Compiling component previews…');
@@ -192,6 +193,7 @@ export function showGallery() {
       // Keep the configured viewport available even as the canvas resizes the iframe.
       frame.dataset.previewState = name;
       frame.dataset.previewViewport = JSON.stringify(viewport);
+      frame.setAttribute('data-preview-gallery-frame', '');
       frame.src = previewLink('/__preview/frame', { file, state: name });
       const canvas = element('div', 'sp-viewport');
       canvas.append(frame);
