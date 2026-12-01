@@ -11,7 +11,6 @@ import com.intellij.execution.process.ProcessOutputTypes;
 import com.intellij.ide.BrowserUtil;
 import com.intellij.ide.ui.LafManagerListener;
 import com.intellij.ide.util.PropertiesComponent;
-import com.intellij.javascript.nodejs.interpreter.NodeJsInterpreterRef;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnAction;
@@ -113,7 +112,7 @@ final class PreviewPanel extends JPanel implements Disposable {
         settings.add(previewAction("Open in browser", "Open the current preview in your browser", () -> runtimeUrl != null && component != null,
             () -> BrowserUtil.browse(previewUrl())));
         settings.addSeparator();
-        settings.add(previewAction("Restart", "Restart the Node.js preview server", () -> component != null,
+        settings.add(previewAction("Restart", "Restart the preview server", () -> component != null,
             this::startRuntime));
 
         // Anchor the popup's right edge beneath the gear using the platform's popup positioning.
@@ -189,7 +188,9 @@ final class PreviewPanel extends JPanel implements Disposable {
 
         // Capture the selection before editor changes can race the background launch.
         String initialComponent = PreviewPaths.relativeComponent(root, component);
-        String interpreterReference = PropertiesComponent.getInstance(project).getValue("svelte-preview.node", "node");
+        var settings = PropertiesComponent.getInstance(project);
+        var runtime = PreviewRuntime.selected(settings);
+        String interpreter = runtime.interpreter(settings);
         int ticket = generation.incrementAndGet();
         runtimeRoot = root;
         starting = true;
@@ -199,8 +200,7 @@ final class PreviewPanel extends JPanel implements Disposable {
         // Resolve the selected IDE interpreter off the UI thread and run its actual executable.
         ApplicationManager.getApplication().executeOnPooledThread(() -> {
             try {
-                var interpreter = NodeJsInterpreterRef.create(interpreterReference).resolveAsLocal(project);
-                var command = new GeneralCommandLine(interpreter.getInterpreterSystemDependentPath())
+                var command = runtime.command(project, interpreter)
                     .withParameters(script.toString(), "--root", root.toString(), "--port", "0")
                     .withEnvironment("SVELTE_PREVIEW_COMPONENT", initialComponent)
                     .withWorkDirectory(root.toFile())

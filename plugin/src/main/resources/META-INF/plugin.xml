@@ -12,8 +12,7 @@
         </ul>
         <h3>Requirements</h3>
         <p>IntelliJ Platform 2026.3 or newer with the JavaScript and TypeScript plugin and JCEF,
-        Svelte 5.46.4 or newer, Node.js 22.12+ on the 22.x line or Node.js 24+,
-        and pnpm to install the runtime.</p>
+        Svelte 5.46.4 or newer, and Node.js 22.12+ on the 22.x line, Node.js 24+, or Bun 1.4.5+.</p>
         <h3>Setup</h3>
         <ol>
             <li>Install this IDE plugin.</li>
@@ -22,7 +21,7 @@
             <li>Open a Svelte component and choose <b>View → Tool Windows → Svelte Preview</b>.</li>
             <li>Click <b>Create preview</b>, define named states and their props, then save.</li>
         </ol>
-        <p>Choose a Node.js interpreter under <b>Settings → Tools → Svelte Preview</b> if needed.
+        <p>Choose Node.js or Bun under <b>Settings → Tools → Svelte Preview</b>.
         The preview server runs locally. Configure shared styles and project setup in
         <code>svelte-preview.config.ts</code>.</p>
         <p><a href="https://github.com/n1ckl0sk0rtge/svelte-preview#install">Installation and documentation</a> ·

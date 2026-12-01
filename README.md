@@ -6,7 +6,7 @@ SwiftUI-style component previews for Svelte 5 in IntelliJ-based IDEs. View sever
 
 ## Install
 
-The runtime requires **Svelte 5.46.4+** and **Node.js 22.12+ on the 22.x line, or Node.js 24+**. The IDE plugin requires **IntelliJ Platform 2026.3+**, the **JavaScript and TypeScript** plugin, and **JCEF**.
+The runtime requires **Svelte 5.46.4+** and supports **Node.js 22.12+ on the 22.x line, Node.js 24+, or Bun 1.4.5+**. Node.js is the default. The IDE plugin requires **IntelliJ Platform 2026.3+**, the **JavaScript and TypeScript** plugin, and **JCEF**.
 
 1. Download the plugin ZIP. [Latest GitHub release](https://github.com/n1ckl0sk0rtge/svelte-preview/releases/latest)
 2. In the IDE, choose **Settings → Plugins → gear → Install Plugin from Disk**, select the ZIP, and restart if prompted.
@@ -16,7 +16,7 @@ The runtime requires **Svelte 5.46.4+** and **Node.js 22.12+ on the 22.x line, o
 pnpm add -D svelte-preview
 ```
 
-The runtime and IDE plugin are versioned independently. The runtime stays pinned through your project's lockfile.
+If your project uses Bun as its package manager, install with `bun add -d svelte-preview`. The runtime and IDE plugin are versioned independently. The runtime stays pinned through your project's lockfile.
 
 ## Use
 
@@ -25,6 +25,7 @@ The runtime and IDE plugin are versioned independently. The runtime stays pinned
 3. Define named states with `definePreviews(Component, states)`. Each state has a `props` object. Use `{}` for a component without inputs. Save to refresh the preview.
 
 For a standalone preview, run `pnpm exec svelte-preview --root . --port 4317` from the Svelte package and open <http://127.0.0.1:4317>.
+To launch it with Bun, use `bun --no-env-file run --bun svelte-preview --root . --port 4317`.
 
 ## Try the demo
 

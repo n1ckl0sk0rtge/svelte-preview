@@ -37,6 +37,30 @@ jobs:
       - name: Check runtime and demo
         run: pnpm check
 
+  runtime-bun:
+    name: Runtime (Bun, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Run runtime tests with Bun
+        working-directory: packages/runtime
+        run: bun test --no-env-file test/
+
   plugin:
     name: Plugin (JDK 25)
     runs-on: ubuntu-latest

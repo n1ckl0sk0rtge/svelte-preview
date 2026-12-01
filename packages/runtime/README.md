@@ -6,12 +6,14 @@ Interactive component previews for Svelte 5. Define typed props and named states
 
 ## Install
 
-Requires Svelte 5.46.4+ and Node.js 22.12+ on the 22.x line, or Node.js 24+.
+Requires Svelte 5.46.4+ and supports Node.js 22.12+ on the 22.x line, Node.js 24+, or Bun 1.4.5+. Node.js is the default.
 Install in your Svelte project's package directory:
 
 ```sh
 pnpm add -D svelte-preview
 ```
+
+For projects that use Bun as their package manager, run `bun add -d svelte-preview`.
 
 ## Define component states
 
@@ -36,6 +38,8 @@ Run a browser preview from your Svelte project's package directory:
 ```sh
 pnpm exec svelte-preview --root . --port 4317
 ```
+
+Run the same preview with Bun using `bun --no-env-file run --bun svelte-preview --root . --port 4317`. This gives Vite control over mode-specific environment files.
 
 Open <http://127.0.0.1:4317>. For IDE previews, install the [Svelte Preview JetBrains plugin](https://github.com/n1ckl0sk0rtge/svelte-preview/releases/latest), open a Svelte component, and choose **View → Tool Windows → Svelte Preview**. The plugin requires IntelliJ Platform 2026.3+ with the JavaScript and TypeScript plugin and JCEF.
 
