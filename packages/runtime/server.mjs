@@ -7,6 +7,7 @@ import { loadSvelteConfig, svelte, vitePreprocess } from '@sveltejs/vite-plugin-
 import { validateViewport } from './index.mjs';
 
 const runtimeRoot = fileURLToPath(new URL('.', import.meta.url));
+const reloadEntry = `/@fs/${normalizePath(path.join(runtimeRoot, 'client/reload.ts'))}`;
 const prefix = '/@svelte-preview/';
 const kitPrefix = 'virtual:svelte-preview/sveltekit/';
 const configNames = ['svelte-preview.config.ts', 'svelte-preview.config.js', 'svelte-preview.config.mjs'];
@@ -117,9 +118,9 @@ function inlineSetupExpression(setup) {
 }
 
 function documentHtml(entry, theme, { content = '', status = 'loading', previewEntry } = {}) {
-  // Publish the initial status before JavaScript runs and pass the selected module to the client.
+  // Load the reload listener independently so a broken preview can recover on the next save.
   const moduleAttribute = previewEntry ? ` data-preview-entry="${previewEntry}"` : '';
-  return `<!doctype html><html lang="en" data-preview-theme="${theme}" data-preview-status="${status}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Svelte Preview</title></head><body><div id="app"${moduleAttribute}>${content}</div><script type="module" src="${entry}"></script></body></html>`;
+  return `<!doctype html><html lang="en" data-preview-theme="${theme}" data-preview-status="${status}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Svelte Preview</title><script type="module" src="${reloadEntry}"></script></head><body><div id="app"${moduleAttribute}>${content}</div><script type="module" src="${entry}"></script></body></html>`;
 }
 
 export async function startPreviewServer({ root = process.cwd(), port = 0, mode } = {}) {
@@ -241,8 +242,10 @@ configurePage();`;
       recentReloads = recentReloads.filter((time) => now - time < reloadWindowMs);
       recentReloads.push(now);
       paused = recentReloads.length >= reloadLimit;
-      if (!paused && !configChanged) server.moduleGraph.invalidateAll();
-      this.environment.hot.send({ type: 'full-reload' });
+
+      // Vite already invalidates ordinary edits. File creation and deletion can change virtual entry resolution.
+      if (!paused && !configChanged && type !== 'update') server.moduleGraph.invalidateAll();
+      this.environment.hot.send('svelte-preview:reload', {});
       return [];
     },
     configureServer(server) {
