@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { access, readdir, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -124,8 +124,10 @@ function documentHtml(entry, theme, { content = '', status = 'loading', previewE
 }
 
 export async function startPreviewServer({ root = process.cwd(), port = 0, mode, initialComponent } = {}) {
+  // Match component resolution's canonical root, including Windows short paths under Bun.
+  root = await realpath(root);
+
   // Reuse the project's Svelte configuration and aliases without booting SvelteKit routing.
-  root = realpathSync(root);
   if (mode !== undefined) validateMode(mode);
   const defaultMode = mode ?? 'preview';
   let initial = await readConfig(root, defaultMode);
