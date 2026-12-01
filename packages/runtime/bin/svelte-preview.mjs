@@ -35,7 +35,7 @@ async function startPreview({ root, port: requestedPort, mode }) {
   const port = Number(requestedPort);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid port.');
   const { startPreviewServer } = await import('../server.mjs');
-  const server = await startPreviewServer({ root, port, mode });
+  const server = await startPreviewServer({ root, port, mode, initialComponent: process.env.SVELTE_PREVIEW_COMPONENT });
   console.log(`SVELTE_PREVIEW_READY ${JSON.stringify({ url: server.resolvedUrls.local[0] })}`);
 
   // Release the listener and file watchers when the IDE stops the child process.

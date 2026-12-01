@@ -186,6 +186,9 @@ final class PreviewPanel extends JPanel implements Disposable {
             showFailure(error.getMessage());
             return;
         }
+
+        // Capture the selection before editor changes can race the background launch.
+        String initialComponent = PreviewPaths.relativeComponent(root, component);
         String interpreterReference = PropertiesComponent.getInstance(project).getValue("svelte-preview.node", "node");
         int ticket = generation.incrementAndGet();
         runtimeRoot = root;
@@ -199,6 +202,7 @@ final class PreviewPanel extends JPanel implements Disposable {
                 var interpreter = NodeJsInterpreterRef.create(interpreterReference).resolveAsLocal(project);
                 var command = new GeneralCommandLine(interpreter.getInterpreterSystemDependentPath())
                     .withParameters(script.toString(), "--root", root.toString(), "--port", "0")
+                    .withEnvironment("SVELTE_PREVIEW_COMPONENT", initialComponent)
                     .withWorkDirectory(root.toFile())
                     .withCharset(StandardCharsets.UTF_8)
                     .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE);
