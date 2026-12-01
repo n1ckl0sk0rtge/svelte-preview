@@ -221,7 +221,7 @@ Save component, preview definition, or CSS edits to refresh. Use **Svelte Previe
 
 ### IntelliJ MCP
 
-Connect the harness to the IDE's MCP server, open a Svelte component, and show the **Svelte Preview** tool window. Call `svelte_preview_inspect` to discover named states, their URLs, configured viewports, and render statuses. Pass an exact `state` such as `Loading` to read its live rendered text or error. The tool sees interactions already made in the IDE and still reads the preview when focus moves to another tab. Set `include_guide: true` to get setup and inspection instructions through MCP. [JetBrains MCP setup](https://www.jetbrains.com/help/idea/mcp-server.html)
+Connect the harness to the IDE's MCP server, open a Svelte component, and show the **Svelte Preview** tool window. Call `svelte_preview_inspect` to discover named states, their URLs, configured viewports, and render statuses. Pass an exact `state` such as `Loading` to load it if needed and read its live text or error. If it reports `loading`, call again after it mounts. The tool sees interactions already made in the IDE and still reads the preview when focus moves to another tab. Set `include_guide: true` to get setup and inspection instructions through MCP. [JetBrains MCP setup](https://www.jetbrains.com/help/idea/mcp-server.html)
 
 ### Standalone browser and agent skill
 

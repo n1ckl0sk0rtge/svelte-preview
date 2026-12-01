@@ -24,6 +24,9 @@ final class PreviewInspection {
             // Inspect the existing iframes so snapshots include changes made in the IDE.
             const states = Array.from(document.querySelectorAll('#app iframe[data-preview-state]'), frame => {
                 const name = frame.dataset.previewState;
+
+                // Start an offscreen state on demand without scrolling or disturbing other frames.
+                if (name === requestedState && frame.loading === 'lazy') frame.loading = 'eager';
                 const page = frame.contentDocument;
                 const state = { name, url: frame.src, viewport: JSON.parse(frame.dataset.previewViewport) };
                 state.status = page?.URL === 'about:blank' ? 'loading'

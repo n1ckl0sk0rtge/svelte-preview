@@ -2,6 +2,7 @@ const minimum = 0.25;
 const maximum = 4;
 const steps = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 const storageKey = 'svelte-preview.zoom';
+export const unmeasuredPreviewHeight = 260;
 
 export function attachCanvasZoom(grid: HTMLElement) {
   // Let automatic viewports reflow to the canvas while fixed viewports retain their device dimensions.
@@ -56,12 +57,14 @@ export function attachCanvasZoom(grid: HTMLElement) {
   function render() {
     // Offset zoom with the automatic layout width so its scaled contents still fill the canvas.
     renderPending = false;
+    const canvasWidth = grid.clientWidth;
     for (const { view, viewport, frame, automatic } of views) {
-      if (automatic) frame.style.width = `${Math.max(1, grid.clientWidth / scale)}px`;
-      const width = `${automatic ? grid.clientWidth : Number(frame.width) * scale}px`;
+      if (automatic) frame.style.width = `${Math.max(1, canvasWidth / scale)}px`;
+      const width = `${automatic ? canvasWidth : Number(frame.width) * scale}px`;
+      const height = view.hasAttribute('data-awaiting-size') ? unmeasuredPreviewHeight : Number(frame.height);
       view.style.width = width;
       viewport.style.width = width;
-      viewport.style.height = `${Number(frame.height) * scale}px`;
+      viewport.style.height = `${height * scale}px`;
       frame.style.transform = `scale(${scale})`;
     }
 
@@ -141,6 +144,7 @@ export function attachCanvasZoom(grid: HTMLElement) {
     const preview = views.find(({ frame, automatic }) => automatic && frame.contentWindow === event.source);
     const height = event.data.height;
     if (!preview || !Number.isFinite(height) || height < 1) return;
+    delete preview.view.dataset.awaitingSize;
     preview.frame.height = String(Math.ceil(height));
     schedule();
   });
