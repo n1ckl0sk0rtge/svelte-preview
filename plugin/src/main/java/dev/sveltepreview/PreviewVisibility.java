@@ -3,7 +3,8 @@ package dev.sveltepreview;
 final class PreviewVisibility {
     private boolean enabled;
     private boolean visible;
-    private boolean svelteSelected;
+    private boolean svelteVisible;
+    private boolean airFocused;
     private boolean runtimeActive;
 
     PreviewVisibility(boolean enabled) {
@@ -22,21 +23,24 @@ final class PreviewVisibility {
         return runtimeActive;
     }
 
-    void selectFile(String name) {
-        // Temporarily hide other file types without changing the user's preference.
-        svelteSelected = name != null && name.endsWith(".svelte");
-        followSelection();
+    void updateContext(boolean svelteVisible, boolean airFocused) {
+        // A visible Svelte editor can start a preview. Air can keep that preview open.
+        this.svelteVisible = svelteVisible;
+        this.airFocused = airFocused;
+        followContext();
     }
 
     void setEnabled(boolean value) {
         enabled = value;
-        followSelection();
+        followContext();
     }
 
-    private void followSelection() {
+    private void followContext() {
         // Keep an existing preview available to MCP while focus moves away from the component.
-        visible = enabled && svelteSelected;
-        runtimeActive = enabled && (runtimeActive || svelteSelected);
+        runtimeActive = enabled && (runtimeActive || svelteVisible);
+
+        // Air can show the last preview even when its component is behind another tab.
+        visible = enabled && (svelteVisible || (airFocused && runtimeActive));
     }
 
     void windowVisibilityChanged(boolean value, boolean hideAction) {

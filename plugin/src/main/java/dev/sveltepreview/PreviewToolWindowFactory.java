@@ -1,11 +1,15 @@
 package dev.sveltepreview;
 
+import com.intellij.ide.DataManager;
 import com.intellij.ide.util.PropertiesComponent;
+import com.intellij.openapi.actionSystem.CommonDataKeys;
+import com.intellij.openapi.actionSystem.DataKey;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.fileEditor.FileEditorManagerEvent;
 import com.intellij.openapi.fileEditor.FileEditorManagerListener;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.wm.ToolWindow;
@@ -15,31 +19,59 @@ import com.intellij.openapi.wm.ex.ToolWindowManagerListener;
 import com.intellij.ui.content.ContentFactory;
 import org.jetbrains.annotations.NotNull;
 
+import javax.swing.SwingUtilities;
+import java.awt.KeyboardFocusManager;
+import java.beans.PropertyChangeListener;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 
 public final class PreviewToolWindowFactory implements ToolWindowFactory {
     private static final Key<VisibilityController> VISIBILITY = Key.create("svelte-preview.visibility");
+    private static final DataKey<Object> AIR_SESSION = DataKey.create("air.session.view.tab.context");
 
     @Override
     public void init(@NotNull ToolWindow toolWindow) {
-        // Watch selections before lazy content creation so restored previews can reopen on Svelte files.
+        // Watch editor tabs before lazy content creation so restored previews can reopen on Svelte files.
         var project = toolWindow.getProject();
         var controller = new VisibilityController(project, toolWindow);
         project.putUserData(VISIBILITY, controller);
-        var connection = project.getMessageBus().connect(project);
+        var connection = project.getMessageBus().connect(toolWindow.getDisposable());
         connection.subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, new FileEditorManagerListener() {
             @Override
             public void selectionChanged(@NotNull FileEditorManagerEvent event) {
-                controller.selectFile(event.getNewFile());
+                controller.scheduleRefresh(true);
+            }
+
+            @Override
+            public void fileOpened(@NotNull FileEditorManager manager, @NotNull VirtualFile file) {
+                controller.scheduleRefresh(true);
+            }
+
+            @Override
+            public void fileClosed(@NotNull FileEditorManager manager, @NotNull VirtualFile file) {
+                controller.scheduleRefresh(true);
             }
         });
         connection.subscribe(ToolWindowManagerListener.TOPIC, new ToolWindowManagerListener() {
             @Override
+            public void stateChanged(@NotNull ToolWindowManager manager, @NotNull ToolWindow changedWindow,
+                                     @NotNull ToolWindowManagerEventType change) {
+                controller.windowVisibilityChanged(changedWindow == toolWindow && change == ToolWindowManagerEventType.HideToolWindow);
+            }
+
+            @Override
             public void stateChanged(@NotNull ToolWindowManager manager, @NotNull ToolWindowManagerEventType change) {
-                controller.windowVisibilityChanged(change == ToolWindowManagerEventType.HideToolWindow);
+                controller.windowVisibilityChanged(false);
             }
         });
+
+        // Air chats can gain focus in a tool window without changing the open editor tabs.
+        var focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+        PropertyChangeListener focusListener = event -> controller.scheduleRefresh(false);
+        focusManager.addPropertyChangeListener("permanentFocusOwner", focusListener);
+        Disposer.register(toolWindow.getDisposable(),
+            () -> focusManager.removePropertyChangeListener("permanentFocusOwner", focusListener));
 
         // Wait for the platform to finish restoring its tool window layout.
         ApplicationManager.getApplication().invokeLater(controller::restore);
@@ -59,7 +91,7 @@ public final class PreviewToolWindowFactory implements ToolWindowFactory {
         // Let the controller select the initial component and start its preview once the panel is ready.
         var controller = project.getUserData(VISIBILITY);
         controller.panel = panel;
-        ApplicationManager.getApplication().invokeLater(controller::selectCurrentFile);
+        controller.scheduleRefresh(true);
     }
 
     static boolean isPreviewEnabled(Project project) {
@@ -87,6 +119,10 @@ public final class PreviewToolWindowFactory implements ToolWindowFactory {
         private final ToolWindow window;
         private PreviewVisibility state;
         private PreviewPanel panel;
+        private VirtualFile component;
+        private boolean airFocused;
+        private boolean refreshScheduled;
+        private boolean editorChanged;
 
         private VisibilityController(Project project, ToolWindow window) {
             this.project = project;
@@ -98,25 +134,64 @@ public final class PreviewToolWindowFactory implements ToolWindowFactory {
             if (unavailable() || state != null) return;
             state = new PreviewVisibility(PropertiesComponent.getInstance(project)
                 .getBoolean("svelte-preview.enabled", window.isVisible()));
-            selectCurrentFile();
+            refreshContext(true);
         }
 
-        private void selectCurrentFile() {
-            if (unavailable()) return;
-            var files = FileEditorManager.getInstance(project).getSelectedFiles();
-            selectFile(files.length == 0 ? null : files[0]);
+        private void scheduleRefresh(boolean selectionChanged) {
+            // Read the editor and focus together after IntelliJ finishes switching tabs.
+            editorChanged |= selectionChanged;
+            if (refreshScheduled) return;
+            refreshScheduled = true;
+            ApplicationManager.getApplication().invokeLater(() -> {
+                boolean selectionUpdated = editorChanged;
+                editorChanged = false;
+                refreshScheduled = false;
+                refreshContext(selectionUpdated);
+            });
         }
 
-        private void selectFile(VirtualFile file) {
-            // Only actual Svelte editor tabs should reveal the preview, including after all tabs close.
+        private void refreshContext(boolean selectionChanged) {
+            // Unrelated focus changes should leave the IDE's tool window layout as it is.
             if (unavailable() || state == null) return;
-            state.selectFile(file == null ? null : file.getName());
-            if (panel != null && file != null && "svelte".equals(file.getExtension())) {
-                panel.select(Path.of(file.getPath()));
+            boolean sessionFocused = isAirSessionFocused();
+            if (!selectionChanged && airFocused == sessionFocused) return;
+            airFocused = sessionFocused;
+
+            // Preserve the current preview when Air or an unrelated split takes focus.
+            var file = visibleComponent();
+            if (file != null) {
+                component = file;
+                if (panel != null) panel.select(Path.of(file.getPath()));
             }
 
-            // Apply the selection after updating the component so resuming uses the right package.
+            // Start the runtime only after its component has been set.
+            state.updateContext(file != null, airFocused);
             apply();
+        }
+
+        private VirtualFile visibleComponent() {
+            // Prefer a Svelte file in the active split and otherwise keep a visible component.
+            var selected = FileEditorManager.getInstance(project).getSelectedFiles();
+            if (selected.length > 0 && isSvelte(selected[0])) return selected[0];
+
+            // Each split contributes only its selected tab to this list.
+            if (isSvelte(component) && Arrays.asList(selected).contains(component)) return component;
+            return Arrays.stream(selected).filter(VisibilityController::isSvelte).findFirst().orElse(null);
+        }
+
+        private boolean isAirSessionFocused() {
+            // Let users interact with a preview kept open by Air.
+            var focus = KeyboardFocusManager.getCurrentKeyboardFocusManager().getPermanentFocusOwner();
+            if (focus == null) return false;
+            if (airFocused && window.isVisible() && SwingUtilities.isDescendingFrom(focus, window.getComponent())) return true;
+
+            // Air supplies this data key in both editor and tool window sessions.
+            var context = DataManager.getInstance().getDataContext(focus);
+            return CommonDataKeys.PROJECT.getData(context) == project && AIR_SESSION.getData(context) != null;
+        }
+
+        private static boolean isSvelte(VirtualFile file) {
+            return file != null && "svelte".equals(file.getExtension());
         }
 
         private void windowVisibilityChanged(boolean hideAction) {
